@@ -59,14 +59,22 @@ export const Heading = styled("div")(({ theme }) => ({
   },
 }));
 
-export const Testimonial = styled("div").withConfig({
-  shouldForwardProp: (props) => props !== "isExpanded",
-})<{ isExpanded: boolean }>(({ theme, isExpanded }) => ({
+export const EXPAND_DURATION = "0.45s";
+const EXPAND_TRANSITION = `${EXPAND_DURATION} ease-in-out`;
+
+// Collapsed max-height lives here; when expanded the card sets an inline
+// max-height in px (the measured text height) so the change can be animated.
+export const Testimonial = styled("div")(({ theme }) => ({
   position: "relative",
   textAlign: "justify",
   overflow: "hidden",
   height: "auto",
-  maxHeight: isExpanded ? "100%" : "calc(8 * 30px)",
+  maxHeight: "calc(8 * 30px)",
+  transition: `max-height ${EXPAND_TRANSITION}`,
+
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+  },
 
   p: {
     marginBottom: "30px",
@@ -81,10 +89,10 @@ export const Testimonial = styled("div").withConfig({
   },
 
   [`@media ${theme.breakpoints.md}`]: {
-    maxHeight: isExpanded ? "100%" : "calc(7 * 27px)",
+    maxHeight: "calc(7 * 27px)",
   },
   [`@media ${theme.breakpoints.xs}`]: {
-    maxHeight: isExpanded ? "100%" : "calc(7 * 25.65px)",
+    maxHeight: "calc(7 * 25.65px)",
   },
 }));
 

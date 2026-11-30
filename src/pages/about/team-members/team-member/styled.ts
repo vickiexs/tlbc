@@ -1,6 +1,6 @@
 import styled from "styled-components";
 
-import Typography from "../../../../components/typography";
+import { Body } from "../../../../components/typography/styled";
 
 export const StyledContainer = styled(`div`)(({ theme }) => ({
   display: "flex",
@@ -91,11 +91,19 @@ export const StyledInfoContainer = styled(`div`)(({ theme }) => ({
   },
 }));
 
-export const StyledBio = styled(Typography)(({ theme }) => ({
+// Matches the font's default ("normal") line height, set explicitly so the
+// preview can be clamped to a whole number of lines at every font size
+const BIO_LINE_HEIGHT = 1.528;
+const bioMaxHeight = (lines: number) => `calc(${lines} * ${BIO_LINE_HEIGHT}em)`;
+
+// Bio preview, clamped to a number of lines; the "..." is placed inside it
+export const StyledBio = styled(Body)(({ theme }) => ({
+  position: "relative",
   overflow: "hidden",
-  maxHeight: "250px",
-  [`@media ${theme.breakpoints.md}`]: {
-    maxHeight: "240px",
+  lineHeight: BIO_LINE_HEIGHT,
+  maxHeight: bioMaxHeight(9),
+  [`@media ${theme.breakpoints.lg}`]: {
+    maxHeight: bioMaxHeight(10),
   },
 }));
 

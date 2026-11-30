@@ -10,9 +10,10 @@ import Button from "../../../../common/button";
 import Modal from "../../../../components/modal";
 import CloseButton from "../../../../components/modal/close-button";
 import IconLink from "../../../../common/icon-link";
-import Ellipsis from "../../../../common/ellipsis";
+import InlineEllipsis from "../../../../common/inline-ellipsis";
 
 import { useOutsideClick } from "../../../../utils/hooks/handleOutsideClick";
+import { useInlineEllipsis } from "../../../../utils/hooks/useInlineEllipsis";
 
 import {
   StyledContainer,
@@ -59,45 +60,38 @@ export default function TeamMember({
   const modalRef = useRef(null);
   useOutsideClick(modalRef, closeModal);
 
+  // "..." at the end of the last visible line of the bio preview
+  const bioRef = useRef<HTMLDivElement>(null);
+  const { isClamped, position, ellipsisRef } = useInlineEllipsis(bioRef);
+
+  const imageSection = (
+    <StyledImageContainer key="image">
+      <Image {...image} />
+    </StyledImageContainer>
+  );
+
+  const infoSection = (
+    <StyledInfoContainer key="info">
+      <StyledName>
+        {name}
+        {instagram && (
+          <IconLink link={instagram} icon="instagram" target="_blank" />
+        )}
+      </StyledName>
+      <StyledRole>{role}</StyledRole>
+      <StyledBio ref={bioRef}>
+        {bioSummary}
+        {isClamped && <InlineEllipsis ref={ellipsisRef} position={position} />}
+      </StyledBio>
+      <Button label={buttonLabel} handleClick={openModal} />
+    </StyledInfoContainer>
+  );
+
   return (
     <StyledContainer>
-      {imageLeft || isBreakpointMd ? (
-        <>
-          <StyledImageContainer>
-            <Image {...image} />
-          </StyledImageContainer>
-          <StyledInfoContainer>
-            <StyledName>
-              {name}
-              {instagram && (
-                <IconLink link={instagram} icon="instagram" target="_blank" />
-              )}
-            </StyledName>
-            <StyledRole>{role}</StyledRole>
-            <StyledBio variation="body">{bioSummary}</StyledBio>
-            <Ellipsis />
-            <Button label={buttonLabel} handleClick={openModal} />
-          </StyledInfoContainer>
-        </>
-      ) : (
-        <>
-          <StyledInfoContainer>
-            <StyledName>
-              {name}
-              {instagram && (
-                <IconLink link={instagram} icon="instagram" target="_blank" />
-              )}
-            </StyledName>
-            <StyledRole>{role}</StyledRole>
-            <StyledBio variation="body">{bioSummary}</StyledBio>
-            <Ellipsis />
-            <Button label={buttonLabel} handleClick={openModal} />
-          </StyledInfoContainer>
-          <StyledImageContainer>
-            <Image {...image} />
-          </StyledImageContainer>
-        </>
-      )}
+      {imageLeft || isBreakpointMd
+        ? [imageSection, infoSection]
+        : [infoSection, imageSection]}
       {displayModal && (
         <Modal borderRadius={10}>
           <StyledModalContent ref={modalRef}>

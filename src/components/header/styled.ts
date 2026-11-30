@@ -9,6 +9,9 @@ const DESKTOP_HEADER_HEIGHT = 100;
 const MOBILE_HEADER_HEIGHT = 74;
 const DESKTOP_MENU_HEIGHT = 90;
 const MOBILE_MENU_HEIGHT = 300;
+// Moves the background fully off screen, including its drop shadow (which
+// reaches ~11px below it and would otherwise peek in at the top of the page)
+const HIDDEN_BACKGROUND_TRANSFORM = "translateY(calc(-100% - 12px))";
 
 export const Header = styled("header").withConfig({
 	shouldForwardProp: (props) =>
@@ -32,7 +35,9 @@ export const Header = styled("header").withConfig({
 		right: 0,
 		height: `calc(${DESKTOP_HEADER_HEIGHT + DESKTOP_MENU_HEIGHT}px)`,
 		clipPath: menuOpen ? "inset(0 0 0 0)" : "inset(0 0 calc(90px) 0)",
-		transition: "all 0.5s ease-in-out",
+		// Only the properties that actually animate (not "all")
+		transition:
+			"transform 0.5s ease-in-out, clip-path 0.5s ease-in-out, color 0.5s ease-in-out",
 		transform: visible
 			? "translateY(0)"
 			: `translateY(calc(-${DESKTOP_HEADER_HEIGHT}px))`,
@@ -75,12 +80,13 @@ export const HeaderBackground = styled("div").withConfig({
 	top: 0,
 	width: "100%",
 	zIndex: 5,
-	transition: "all 0.5s ease-in-out",
+	transition:
+		"transform 0.5s ease-in-out, background-color 0.5s ease-in-out, box-shadow 0.5s ease-in-out",
 	transform: visible
 		? menuOpen
 			? "translateY(0) scaleY(1.9)"
 			: "translateY(0) scaleY(1)"
-		: `translateY(calc(-100px))`,
+		: HIDDEN_BACKGROUND_TRANSFORM,
 	transformOrigin: "top",
 	backgroundColor:
 		menuOpen || !isTransparent ? theme.palette.white : "transparent",
@@ -96,21 +102,21 @@ export const HeaderBackground = styled("div").withConfig({
 			? menuOpen
 				? "translateY(0) scaleY(4.5)"
 				: "translateY(0) scaleY(1)"
-			: `translateY(calc(-100px))`,
+			: HIDDEN_BACKGROUND_TRANSFORM,
 	},
 	[`@media ${theme.breakpoints.xs}`]: {
 		transform: visible
 			? menuOpen
 				? "translateY(0) scaleY(5)"
 				: "translateY(0) scaleY(1)"
-			: `translateY(calc(-100px))`,
+			: HIDDEN_BACKGROUND_TRANSFORM,
 	},
 	[`@media ${theme.breakpoints.xxs}`]: {
 		transform: visible
 			? menuOpen
 				? "translateY(0) scaleY(5.5)"
 				: "translateY(0) scaleY(1)"
-			: `translateY(calc(-100px))`,
+			: HIDDEN_BACKGROUND_TRANSFORM,
 	},
 }));
 
@@ -174,14 +180,20 @@ export const Overlay = styled(`div`)(() => ({
 	top: 0,
 	left: 0,
 	backgroundColor: "rgba( 0, 0, 0, 0.6 )",
-	transition: "all 0.5s ease-in-out",
+	// The blur fades with the opacity, so opacity is all that needs animating.
+	// While closed the overlay is not rendered at all (visibility), so the
+	// full-screen blur costs nothing during normal scrolling
+	visibility: "hidden",
+	transition: "opacity 0.5s ease-in-out, visibility 0s linear 0.5s",
+	backdropFilter: "blur(2px)",
+	WebkitBackdropFilter: "blur(2px)",
 	zIndex: 4,
 	pointerEvents: "none",
 	opacity: 0,
 	"&.visible": {
 		opacity: 1,
-		backdropFilter: "blur(2px)",
-		WebkitBackdropFilter: "blur(2px)",
+		visibility: "visible",
+		transition: "opacity 0.5s ease-in-out",
 	},
 }));
 
@@ -234,6 +246,9 @@ export const Submenu = styled("div")(({ theme }) => ({
 	flexDirection: "column",
 	alignItems: "flex-end",
 	marginTop: theme.spacing(12),
+	// Submenu text is 2px smaller than the main menu items, so nudge it down
+	// to put the first lines of both columns on the same baseline
+	paddingTop: "2px",
 	color: theme.palette.text,
 	gap: theme.spacing(4),
 }));

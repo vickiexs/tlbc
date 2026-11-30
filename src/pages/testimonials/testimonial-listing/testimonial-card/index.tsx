@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useLayoutEffect } from "react";
 import { useTheme } from "styled-components";
 import { PortableText } from "@portabletext/react";
 import { useWindowSize, useMediaQuery } from "@uidotdev/usehooks";
@@ -8,7 +8,9 @@ import Typography from "../../../../components/typography";
 import Avatar from "../../../../common/avatar";
 import Image from "../../../../common/image";
 import ArrowIcon from "../../../../common/icons/arrow";
-import Ellipsis from "../../../../common/ellipsis";
+import InlineEllipsis from "../../../../common/inline-ellipsis";
+
+import { useInlineEllipsis } from "../../../../utils/hooks/useInlineEllipsis";
 
 import * as S from "./styled";
 import { Testimonial } from "../type";
@@ -29,17 +31,35 @@ export default function TestimonialCard({
 
   const { width } = useWindowSize();
 
-  const [isExpanded, setIsExpanded] = useState(false);
+  const textRef = useRef<HTMLDivElement>(null);
 
-  const text = document.getElementById(`testimonial-${index}`);
+  const [isExpanded, setIsExpanded] = useState(false);
+  // Full height of the text in px, so max-height can transition to a real value
+  const [expandedHeight, setExpandedHeight] = useState<number>();
+
+  // "..." at the end of the last visible line while collapsed
+  const {
+    isClamped: isTextClamped,
+    position: ellipsisPosition,
+    ellipsisRef,
+    measure,
+  } = useInlineEllipsis(textRef, !isExpanded);
 
   const avatarSize = useMemo(() => (isMobile ? 60 : 70), [isMobile]);
 
-  const isTextClamped = useMemo(() => {
-    if (text) {
-      return text.scrollHeight > text.clientHeight;
+  // While expanded, keep the inline max-height in sync when the text reflows
+  useLayoutEffect(() => {
+    if (isExpanded && textRef.current) {
+      setExpandedHeight(textRef.current.scrollHeight);
     }
-  }, [text, width]);
+  }, [isExpanded, width]);
+
+  const toggleExpanded = () => {
+    if (textRef.current) {
+      setExpandedHeight(textRef.current.scrollHeight);
+    }
+    setIsExpanded((prevState) => !prevState);
+  };
 
   return (
     <S.TestimonialCard>
@@ -52,23 +72,37 @@ export default function TestimonialCard({
           <S.Heading className="location">{location}</S.Heading>
         </S.GuestDetails>
       </S.CardHeader>
-      <S.Testimonial isExpanded={isExpanded} id={`testimonial-${index}`}>
+      <S.Testimonial
+        ref={textRef}
+        id={`testimonial-${index}`}
+        style={{ maxHeight: isExpanded ? expandedHeight : undefined }}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget) measure();
+        }}
+      >
         <Typography variation="body">
           <PortableText value={testimonial} />
+          {isTextClamped && (
+            <InlineEllipsis
+              ref={ellipsisRef}
+              position={ellipsisPosition}
+              isVisible={!isExpanded}
+              fadeInDelay={S.EXPAND_DURATION}
+            />
+          )}
         </Typography>
         <S.Heading className="trip">{trips}</S.Heading>
       </S.Testimonial>
       {isTextClamped && (
-        <>
-          {!isExpanded && <Ellipsis />}
-          <S.Button
-            onClick={() => setIsExpanded((prevState) => !prevState)}
+        <S.Button
+            onClick={toggleExpanded}
+            aria-expanded={isExpanded}
+            aria-controls={`testimonial-${index}`}
             className={classNames({ "read-less": isExpanded })}
           >
             {isExpanded ? collapseTextLabel : expandTextLabel}
             <ArrowIcon />
-          </S.Button>
-        </>
+        </S.Button>
       )}
     </S.TestimonialCard>
   );

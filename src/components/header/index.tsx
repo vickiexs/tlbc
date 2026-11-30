@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { useMediaQuery, useWindowSize } from "usehooks-ts";
-import { animated, useSpring, useTransition } from "@react-spring/web";
-import useDetectScroll from "@smakss/react-scroll-direction";
+import { useMediaQuery } from "usehooks-ts";
+import { animated, useTransition } from "@react-spring/web";
 import { useTheme } from "styled-components";
 import classNames from "classnames";
 
@@ -15,6 +14,8 @@ import ArrowIcon from "../../common/icons/arrow";
 import IconButton from "../icon-button";
 
 import { useOutsideClick } from "../../utils/hooks/handleOutsideClick";
+
+import { useHeaderScroll } from "./useHeaderScroll";
 
 import * as S from "./styled";
 import { HeaderProps, NavDropdownItem as NavDropdownType } from "./type";
@@ -30,17 +31,15 @@ export default function Header({ navItems }: HeaderProps) {
 	>(undefined);
 	const [spotlightOffset, setSpotlightOffset] = useState(0);
 	const [spotlight, setSpotlight] = useState<HTMLElement | null>();
-	const [visible, setVisible] = useState(true);
-	const { height } = useWindowSize();
-	const { scrollDir, scrollPosition } = useDetectScroll();
+	const { visible, atTop, isOverSpotlight } = useHeaderScroll(
+		spotlight ? spotlightOffset : 0
+	);
+	const submenuTimeout = useRef<ReturnType<typeof setTimeout>>();
 
 	const theme = useTheme();
 	const isMobile = useMediaQuery(theme.breakpoints.md);
 
-	const isTransparentHeader =
-		(spotlight && scrollPosition.top < spotlightOffset) ?? false;
-
-	const atTop = useMemo(() => scrollPosition.top === 0, [scrollPosition]);
+	const isTransparentHeader = !!spotlight && isOverSpotlight;
 
 	useEffect(() => {
 		setMobileMenuOpen(false);
@@ -48,19 +47,25 @@ export default function Header({ navItems }: HeaderProps) {
 		setSpotlight(document.getElementById("spotlight"));
 	}, [location.pathname]);
 
+	// Keep track of the spotlight's height (it changes when the window resizes)
 	useEffect(() => {
-		if (spotlight) {
-			setSpotlightOffset(spotlight.offsetHeight);
-		}
-	}, [height, spotlight]);
+		if (!spotlight) return;
 
-	useEffect(() => {
-		if (scrollDir === "down") {
-			setVisible(false);
-		} else {
-			setVisible(true);
+		const updateOffset = () => setSpotlightOffset(spotlight.offsetHeight);
+		updateOffset();
+
+		if (typeof ResizeObserver === "undefined") {
+			window.addEventListener("resize", updateOffset);
+			return () => window.removeEventListener("resize", updateOffset);
 		}
-	}, [scrollDir]);
+
+		const observer = new ResizeObserver(updateOffset);
+		observer.observe(spotlight);
+		return () => observer.disconnect();
+	}, [spotlight]);
+
+	// Don't leave a pending submenu swap behind when the header unmounts
+	useEffect(() => () => clearTimeout(submenuTimeout.current), []);
 
 	const isNavDropdownItem = (
 		navItem: NavLinkType | NavDropdownType
@@ -85,6 +90,7 @@ export default function Header({ navItems }: HeaderProps) {
 	};
 
 	const closeMobileMenu = () => {
+		clearTimeout(submenuTimeout.current);
 		setSubmenuOpen(false);
 		setSelectedSubmenu(undefined);
 		setMobileMenuOpen(false);
@@ -111,11 +117,16 @@ export default function Header({ navItems }: HeaderProps) {
 	};
 
 	const toggleMenuItem = (navDropdownItem: NavDropdownType) => {
+		// Cancel a submenu swap that is still waiting, so quick taps can't
+		// reopen a submenu after it has been closed
+		clearTimeout(submenuTimeout.current);
+
 		if (submenuOpen) {
 			setSubmenuOpen(false);
 			setSelectedSubmenu(undefined);
 			if (selectedSubmenu?.label !== navDropdownItem.label) {
-				setTimeout(() => {
+				// Wait for the current submenu items to animate out first
+				submenuTimeout.current = setTimeout(() => {
 					setSubmenuOpen(true);
 					setSelectedSubmenu(navDropdownItem);
 				}, 500);
@@ -126,12 +137,11 @@ export default function Header({ navItems }: HeaderProps) {
 		}
 	};
 
-	const hamburgerSpring = useSpring({
-		delay: mobileMenuOpen ? 0 : 700,
-		config: { duration: scrollPosition.top === 0 ? 0 : 700 },
-	});
-
-	const submenuItems = selectedSubmenu?.dropdownItems ?? [];
+	// Entries without a label render as empty links: invisible, but they still
+	// take up a gap and push the rest of the submenu out of line
+	const submenuItems = (selectedSubmenu?.dropdownItems ?? []).filter(
+		(navItem) => navItem.label?.trim()
+	);
 
 	const submenuTransitions = useTransition(submenuOpen ? submenuItems : [], {
 		from: { opacity: 0, transform: "translateX(-30px)" },
@@ -183,26 +193,20 @@ export default function Header({ navItems }: HeaderProps) {
 						)}
 					</S.NavLinks>
 					{isMobile && (
-						<animated.div
-							style={{
-								...hamburgerSpring,
-							}}
-						>
-							<IconButton onClick={toggleMobileMenu}>
-								<HamburgerIcon
-									className="hamburger-icon"
-									isOpen={mobileMenuOpen}
-									dark={!isTransparentHeader}
-								/>
-							</IconButton>
-						</animated.div>
+						<IconButton onClick={toggleMobileMenu}>
+							<HamburgerIcon
+								className="hamburger-icon"
+								isOpen={mobileMenuOpen}
+								dark={!isTransparentHeader}
+							/>
+						</IconButton>
 					)}
 				</S.HeaderContainer>
 				{!isMobile && (
 					<S.DesktopMenu>
 						<Hr />
 						<S.MenuLinks>
-							{selectedSubmenu?.dropdownItems.map((navItem, index) => (
+							{submenuItems.map((navItem, index) => (
 								<NavLink
 									label={navItem.label}
 									link={navItem.link}
